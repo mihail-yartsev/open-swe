@@ -61,6 +61,7 @@ from .utils.sandbox_state import SANDBOX_BACKENDS, get_sandbox_id_from_metadata
 
 async def _clone_or_pull_repo_in_sandbox(  # noqa: PLR0915
     sandbox_backend: SandboxBackendProtocol,
+    thread_id: str,
     owner: str,
     repo: str,
     github_token: str | None = None,
@@ -69,6 +70,7 @@ async def _clone_or_pull_repo_in_sandbox(  # noqa: PLR0915
 
     Args:
         sandbox_backend: The sandbox backend to execute commands in (LangSmithBackend)
+        thread_id: Unique thread ID used to isolate repo checkouts in the workspace
         owner: GitHub repo owner
         repo: GitHub repo name
         github_token: GitHub access token (from agent auth or env var)
@@ -85,7 +87,7 @@ async def _clone_or_pull_repo_in_sandbox(  # noqa: PLR0915
         logger.error(msg)
         raise ValueError(msg)
 
-    repo_dir = f"/workspace/{repo}"
+    repo_dir = f"/workspace/{thread_id}/{repo}"
     auth_url = f"https://git:{token}@github.com/{owner}/{repo}.git"
     clean_url = f"https://github.com/{owner}/{repo}.git"
 
@@ -199,7 +201,7 @@ async def _recreate_sandbox(
     try:
         sandbox_backend = await asyncio.to_thread(create_langsmith_sandbox)
         repo_dir = await _clone_or_pull_repo_in_sandbox(
-            sandbox_backend, repo_owner, repo_name, github_token
+            sandbox_backend, thread_id, repo_owner, repo_name, github_token
         )
     except Exception:
         logger.exception("Failed to recreate sandbox after connection failure")
@@ -277,7 +279,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:  # noqa: PLR0915
             logger.info("Pulling latest changes for repo %s/%s", repo_owner, repo_name)
             try:
                 repo_dir = await _clone_or_pull_repo_in_sandbox(
-                    sandbox_backend, repo_owner, repo_name, github_token
+                    sandbox_backend, thread_id, repo_owner, repo_name, github_token
                 )
             except SandboxClientError:
                 logger.warning(
@@ -304,7 +306,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:  # noqa: PLR0915
             if repo_owner and repo_name:
                 logger.info("Cloning repo %s/%s into sandbox", repo_owner, repo_name)
                 repo_dir = await _clone_or_pull_repo_in_sandbox(
-                    sandbox_backend, repo_owner, repo_name, github_token
+                    sandbox_backend, thread_id, repo_owner, repo_name, github_token
                 )
                 logger.info("Repo cloned to %s", repo_dir)
 
@@ -349,7 +351,7 @@ async def get_agent(config: RunnableConfig) -> Pregel:  # noqa: PLR0915
             logger.info("Pulling latest changes for repo %s/%s", repo_owner, repo_name)
             try:
                 repo_dir = await _clone_or_pull_repo_in_sandbox(
-                    sandbox_backend, repo_owner, repo_name, github_token
+                    sandbox_backend, thread_id, repo_owner, repo_name, github_token
                 )
             except SandboxClientError:
                 logger.warning(
